@@ -17,6 +17,7 @@ import {
   KEY_BYTES,
   IV_BYTES,
 } from './lib/crypto.js';
+import { fakeCipherText } from './lib/cipherText.js';
 import { resolveView } from './lib/view.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -112,6 +113,8 @@ async function setupReader() {
   const countEl = $('#reader-count');
   const revealBtn = $('#reveal-btn');
   const secretEl = $('#secret');
+  const copyBtn = $('#copy-secret');
+  const copyLabel = copyBtn.querySelector('span');
 
   if (!frag) {
     statusEl.textContent = 'Missing decryption key. The fragment (#k=…&i=…) is required — open the full link.';
@@ -144,23 +147,50 @@ async function setupReader() {
   revealBtn.addEventListener('click', async () => {
     revealBtn.disabled = true;
     statusEl.textContent = 'Destroying remote copy and decrypting locally…';
+    // Pending visual: show scrambled placeholder while the network + decrypt run.
+    secretEl.classList.remove('hidden');
+    secretEl.textContent = fakeCipherText();
+    secretEl.classList.add('scrambling');
     try {
       const res = await fetch(`/api/notes/${id}/read`, { method: 'POST' });
       const data = await res.json();
+      // Reflect the new count immediately — don't rely on the SSE stream, which
+      // we close below after decrypting. (Other open viewers get it via SSE.)
+      countEl.textContent = data.readsLeft;
       if (!res.ok || !data.ciphertext) {
-        statusEl.textContent = data?.error ?? 'This note is already consumed.';
+        secretEl.classList.remove('scrambling');
+        secretEl.classList.add('hidden');
+        statusEl.textContent = data?.status === 'burned' ? 'This note has already been consumed.' : (data?.error ?? 'This note has already been consumed.');
         return;
       }
       const plaintext = await decrypt(data.ciphertext, data.iv, frag.keyBytes);
+      secretEl.classList.remove('scrambling');
       secretEl.textContent = plaintext;
-      secretEl.classList.remove('hidden');
-      statusEl.textContent = 'No remote copy remains — close this tab when done.';
+      copyBtn.hidden = false;
+      statusEl.textContent =
+        data.readsLeft > 0
+          ? `Reads remaining: ${data.readsLeft}. `
+          : 'No remote copy remains — close this tab when done.';
       revealBtn.hidden = true;
       events.close();
     } catch (err) {
+      secretEl.classList.remove('scrambling');
+      secretEl.classList.add('hidden');
       statusEl.textContent = `Could not decrypt: ${err.message}`;
       revealBtn.disabled = false;
     }
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    const text = secretEl.textContent;
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    copyLabel.textContent = 'Copied!';
+    copyBtn.classList.add('copied');
+    setTimeout(() => {
+      copyLabel.textContent = 'Copy';
+      copyBtn.classList.remove('copied');
+    }, 1500);
   });
 }
 
