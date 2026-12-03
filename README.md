@@ -38,6 +38,7 @@ babillard/
 │   ├── index.html        # composer + reader (SPA, routed by pathname)
 │   ├── app.js            # DOM/API glue (two views)
 │   ├── lib/crypto.js     # pure WebCrypto helpers (encrypt/decrypt/fragment)
+│   ├── lib/view.js       # pure view-routing (composer vs reader)
 │   └── styles.css
 ├── test/                 # Vitest: crypto, store, API
 ├── Dockerfile
@@ -61,7 +62,8 @@ babillard/
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # Vitest suite (crypto, store, API)
+npm test           # Vitest suite (crypto, store, view, API)
+npm run coverage   # same suite + coverage report (text + lcov)
 npm run build      # tsc → dist/
 npm start          # run the built server
 ```

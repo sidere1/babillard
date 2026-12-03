@@ -17,8 +17,15 @@ import {
   KEY_BYTES,
   IV_BYTES,
 } from './lib/crypto.js';
+import { resolveView } from './lib/view.js';
 
 const $ = (sel) => document.querySelector(sel);
+
+/** Show the resolved view: note reader hides the composer and vice versa. */
+function show(view) {
+  $('#composer-view').classList.toggle('hidden', view === 'reader');
+  $('#reader-view').classList.toggle('hidden', view !== 'reader');
+}
 
 const DEGREES = ['Immediately after reading', '1 hour', '12 hours', '24 hours', '7 days'];
 
@@ -99,12 +106,7 @@ function setupComposer() {
 }
 
 async function setupReader() {
-  const parts = location.pathname.split('/').filter(Boolean); // e.g. ["notes", "<id>"]
-  if (parts[0] !== 'notes' || !parts[1]) {
-    $('#reader-view').classList.add('hidden');
-    return;
-  }
-  const id = parts[1];
+  const id = location.pathname.split('/').filter(Boolean)[1];
   const frag = parseFragment(location.hash);
   const statusEl = $('#reader-status');
   const countEl = $('#reader-count');
@@ -163,8 +165,13 @@ async function setupReader() {
 }
 
 function init() {
-  setupComposer();
-  setupReader();
+  const view = resolveView(location.pathname);
+  show(view);
+  if (view === 'reader') {
+    setupReader();
+  } else {
+    setupComposer();
+  }
 }
 
 init();

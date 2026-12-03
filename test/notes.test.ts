@@ -84,6 +84,23 @@ describe('notes API', () => {
     expect((await app.request('/api/notes/unknown')).status).toBe(404);
   });
 
+  it('streams an initial live status event over SSE', async () => {
+    const created = await (await app.request('/api/notes', { method: 'POST', body: validBody(), headers: { 'Content-Type': 'application/json' } })).json();
+    const res = await app.request(`/api/notes/${created.id}/events`);
+    expect(res.status).toBe(200);
+
+    const reader = res.body.getReader();
+    const { value } = await reader.read();
+    const event = new TextDecoder().decode(value);
+    expect(event).toContain('event: update');
+    expect(event).toContain('"status":"active"');
+    expect(event).toContain('"readsLeft":1');
+    await reader.cancel();
+
+    // An unknown note has no live stream.
+    expect((await app.request('/api/notes/unknown/events')).status).toBe(404);
+  });
+
   it('rate-limits burst creation', async () => {
     let last = 429;
     for (let i = 0; i < 25; i++) {
