@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>babillard — burn-after-reading secrets</title>
+    <meta
+      name="description"
+      content="Share a password, API key or link that self-destructs once read. Encrypted in your browser with AES-GCM; neither the key nor your message is ever stored."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="brand">
+        <h1>babillard</h1>
+        <p class="tag">Share a secret that destroys itself after reading.</p>
+      </header>
+
+      <!-- Composer -->
+      <section id="composer-view">
+        <form id="composer-form" class="card" autocomplete="off">
+          <label for="note-text">Your secret</label>
+          <textarea id="note-text" rows="5" spellcheck="false"
+            placeholder="Password, API key, recovery code, private note…"></textarea>
+
+          <div class="row">
+            <label>
+              Destroy after
+              <select id="expiry"></select>
+            </label>
+            <label>
+              Max reads
+              <input id="max-reads" type="number" min="1" max="10" value="1" />
+            </label>
+          </div>
+
+          <button type="submit">Create secret link</button>
+          <p id="composer-status" class="status" role="status"></p>
+
+          <div id="composer-result" hidden>
+            <label for="share-link">Share this link (encrypted; self-destructs)</label>
+            <div class="row">
+              <input id="share-link" type="text" readonly />
+              <button type="button" id="copy-link">Copy link</button>
+            </div>
+          </div>
+        </form>
+
+        <p class="how">
+          Encrypted locally with AES-256-GCM. The key lives only in the link’s
+          <code>#fragment</code>, which is never sent to the server — so not even this
+          site can read your message.
+        </p>
+      </section>
+
+      <!-- Reader -->
+      <section id="reader-view" class="card hidden">
+        <p class="tag">A message is waiting for you. Once you open it, its every copy is destroyed.</p>
+        <p class="status"><span id="reader-status">Loading…</span></p>
+        <p>Reads remaining: <strong id="reader-count">…</strong></p>
+        <button id="reveal-btn">Read and destroy</button>
+        <pre id="secret" class="secret hidden"></pre>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,170 @@
+/**
+ * babillard frontend app.
+ *
+ * Two views, routed client-side by pathname:
+ *   - "/"        : composer — type a secret, encrypt locally, get a share link.
+ *   - "/notes/X" : reader   — confirm intent, then decrypt the AES-GCM payload
+ *                            with the key carried in the URL fragment.
+ *
+ * The plaintext never leaves the browser except as ciphertext.
+ */
+import {
+  randomBytes,
+  encrypt,
+  decrypt,
+  buildFragment,
+  parseFragment,
+  KEY_BYTES,
+  IV_BYTES,
+} from './lib/crypto.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+const DEGREES = ['Immediately after reading', '1 hour', '12 hours', '24 hours', '7 days'];
+
+function degreesToMs(label) {
+  const table = {
+    'Immediately after reading': 0, // n/a — burn after first read
+    '1 hour': 60 * 60 * 1000,
+    '12 hours': 12 * 60 * 60 * 1000,
+    '24 hours': 24 * 60 * 60 * 1000,
+    '7 days': 7 * 24 * 60 * 60 * 1000,
+  };
+  return table[label] ?? 0;
+}
+
+function setupComposer() {
+  const form = $('#composer-form');
+  const text = $('#note-text');
+  const reads = $('#max-reads');
+  const expiry = $('#expiry');
+  DEGREES.forEach((label) => expiry.add(new Option(label, label)));
+  const status = $('#composer-status');
+  const result = $('#composer-result');
+  const link = $('#share-link');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const plaintext = text.value.trim();
+    if (!plaintext) {
+      status.textContent = 'Enter a secret first.';
+      return;
+    }
+
+    const burnImmediately = expiry.value === DEGREES[0];
+    const readCount = burnImmediately ? 1 : Number(reads.value);
+    const expiresAt =
+      Date.now() + (burnImmediately ? 60 * 60 * 1000 : degreesToMs(expiry.value));
+
+    status.textContent = 'Encrypting…';
+    try {
+      const keyBytes = randomBytes(KEY_BYTES);
+      const ivBytes = randomBytes(IV_BYTES);
+      const { ciphertext, iv } = await encrypt(plaintext, keyBytes, ivBytes);
+
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ciphertext, iv, read_count: readCount, expires_at: expiresAt }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        status.textContent = `Could not create note: ${data.error ?? res.status}`;
+        return;
+      }
+
+      const url = `${location.origin}/notes/${data.id}${buildFragment(keyBytes, ivBytes)}`;
+      link.value = url;
+      result.hidden = false;
+      status.textContent = 'Note created. Share this link; it self-destructs — copy and send it privately.';
+      text.value = '';
+    } catch (err) {
+      status.textContent = `Encryption or request failed: ${err.message}`;
+    }
+  });
+
+  $('#copy-link').addEventListener('click', async () => {
+    if (!link.value) return;
+    await navigator.clipboard.writeText(link.value);
+    const btn = $('#copy-link');
+    btn.textContent = 'Copied!';
+    setTimeout(() => (btn.textContent = 'Copy link'), 1500);
+  });
+
+  // Re-enable the reads selector only for timed expiry options.
+  expiry.addEventListener('change', () => {
+    reads.disabled = expiry.value === DEGREES[0];
+  });
+  reads.disabled = expiry.value === DEGREES[0];
+}
+
+async function setupReader() {
+  const parts = location.pathname.split('/').filter(Boolean); // e.g. ["notes", "<id>"]
+  if (parts[0] !== 'notes' || !parts[1]) {
+    $('#reader-view').classList.add('hidden');
+    return;
+  }
+  const id = parts[1];
+  const frag = parseFragment(location.hash);
+  const statusEl = $('#reader-status');
+  const countEl = $('#reader-count');
+  const revealBtn = $('#reveal-btn');
+  const secretEl = $('#secret');
+
+  if (!frag) {
+    statusEl.textContent = 'Missing decryption key. The fragment (#k=…&i=…) is required — open the full link.';
+    revealBtn.disabled = true;
+    return;
+  }
+
+  const load = async () => {
+    const res = await fetch(`/api/notes/${id}`);
+    if (res.status === 404) {
+      statusEl.textContent = 'This note does not exist.';
+      revealBtn.disabled = true;
+      return;
+    }
+    const data = await res.json();
+    statusEl.textContent = `Status: ${data.status}`;
+    countEl.textContent = data.readsLeft;
+  };
+  await load();
+
+  // Live updates over SSE (everyone viewing sees the count move in real time).
+  const events = new EventSource(`/api/notes/${id}/events`);
+  events.addEventListener('update', (e) => {
+    const data = JSON.parse(e.data);
+    countEl.textContent = data.readsLeft;
+    statusEl.textContent = `Status: ${data.status}`;
+    if (data.status !== 'active') revealBtn.disabled = true;
+  });
+
+  revealBtn.addEventListener('click', async () => {
+    revealBtn.disabled = true;
+    statusEl.textContent = 'Destroying remote copy and decrypting locally…';
+    try {
+      const res = await fetch(`/api/notes/${id}/read`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.ciphertext) {
+        statusEl.textContent = data?.error ?? 'This note is already consumed.';
+        return;
+      }
+      const plaintext = await decrypt(data.ciphertext, data.iv, frag.keyBytes);
+      secretEl.textContent = plaintext;
+      secretEl.classList.remove('hidden');
+      statusEl.textContent = 'No remote copy remains — close this tab when done.';
+      revealBtn.hidden = true;
+      events.close();
+    } catch (err) {
+      statusEl.textContent = `Could not decrypt: ${err.message}`;
+      revealBtn.disabled = false;
+    }
+  });
+}
+
+function init() {
+  setupComposer();
+  setupReader();
+}
+
+init();
