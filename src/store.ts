@@ -94,11 +94,18 @@ export function createStore() {
     return note;
   };
 
-  const status = (id: string, now = Date.now()): Pick<Note, 'status' | 'read_count'> | null => {
+  const status = (
+    id: string,
+    now = Date.now(),
+  ): { status: NoteStatus; read_count: number; size: number } | null => {
     const note = notes.get(id);
     if (!note) return null;
     sweep(now);
-    return { status: note.status, read_count: note.read_count };
+    // Approximate plaintext byte length, derived from the ciphertext base64url
+    // length (each 4 b64 chars ≈ 3 bytes) minus the 16-byte AES-GCM auth tag.
+    // Length-only metadata — never the ciphertext or its content.
+    const size = Math.max(0, Math.floor((note.ciphertext.length * 3) / 4) - 16);
+    return { status: note.status, read_count: note.read_count, size };
   };
 
   /**

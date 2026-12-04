@@ -9,13 +9,20 @@ describe('store', () => {
     const store = createStore();
     const created = store.create(note());
     const status = store.status(created.id);
-    expect(status).toEqual({ status: 'active', read_count: 1 });
+    expect(status).toEqual({ status: 'active', read_count: 1, size: 0 });
   });
 
   it('returns null for an unknown note', () => {
     const store = createStore();
     expect(store.status('nope')).toBeNull();
     expect(store.read('nope')).toBeNull();
+  });
+
+  it('reports an approximate plaintext size derived from ciphertext length', () => {
+    const store = createStore();
+    const created = store.create({ ...note(), ciphertext: 'A'.repeat(60) });
+    // 60 b64url chars ≈ 45 bytes, minus the 16-byte GCM tag = 29.
+    expect(store.status(created.id)).toEqual({ status: 'active', read_count: 1, size: 29 });
   });
 
   it('burns a burn-after-reading note on the first read and delivers ciphertext once', () => {

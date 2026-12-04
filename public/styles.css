@@ -251,22 +251,8 @@ button:disabled {
   user-select: all;
 }
 
-/* "Decrypting…" pending state: the block is full of scrambled characters that
-   gently flicker while it resolves into the real plaintext. */
-.secret.scrambling {
-  animation: babillard-scramble 0.7s steps(2, jump-none) infinite;
-}
-
-@keyframes babillard-scramble {
-  0% {
-    filter: blur(1.5px);
-    opacity: 0.7;
-  }
-  100% {
-    filter: blur(0.5px);
-    opacity: 1;
-  }
-}
+/* "Decrypting…" pending state: the block is pre-filled with scrambled characters
+   that are swapped to the real plaintext seamlessly (no animation). */
 
 /* ---------- Status ---------- */
 .status {

@@ -116,9 +116,15 @@ async function setupReader() {
   const copyBtn = $('#copy-secret');
   const copyLabel = copyBtn.querySelector('span');
 
+  // Show the "decrypting" placeholder right away so the secret box is never
+  // empty before the reader is interacted with. It gets re-sized to the message
+  // and then swapped to the real plaintext seamlessly.
+  secretEl.textContent = fakeCipherText();
+
   if (!frag) {
     statusEl.textContent = 'Missing decryption key. The fragment (#k=…&i=…) is required — open the full link.';
     revealBtn.disabled = true;
+    secretEl.classList.add('hidden');
     return;
   }
 
@@ -127,13 +133,24 @@ async function setupReader() {
     if (res.status === 404) {
       statusEl.textContent = 'This note does not exist.';
       revealBtn.disabled = true;
-      return;
+      secretEl.classList.add('hidden');
+      return null;
     }
     const data = await res.json();
     statusEl.textContent = `Status: ${data.status}`;
     countEl.textContent = data.readsLeft;
+    return data;
   };
-  await load();
+  const meta = await load();
+  // Size the placeholder to match the real message length (derived from the
+  // server's `size`), so swapping to the plaintext is seamless. A non-active
+  // note has nothing to reveal, so hide the block and disable the button.
+  if (meta && meta.status !== 'active') {
+    secretEl.classList.add('hidden');
+    revealBtn.disabled = true;
+  } else if (meta) {
+    secretEl.textContent = fakeCipherText(meta.size);
+  }
 
   // Live updates over SSE (everyone viewing sees the count move in real time).
   const events = new EventSource(`/api/notes/${id}/events`);
@@ -147,36 +164,19 @@ async function setupReader() {
   revealBtn.addEventListener('click', async () => {
     revealBtn.disabled = true;
     statusEl.textContent = 'Destroying remote copy and decrypting locally…';
-    // Pending visual: show a flickering scrambled placeholder for a perceptible
-    // minimum window, then resolve it into the real plaintext. Without the
-    // minimum the block would flicker for a few microseconds (decrypt is instant).
-    const MIN_REVEAL_MS = 700;
-    const revealAtLeast = new Promise((resolve) => setTimeout(resolve, MIN_REVEAL_MS));
-    secretEl.classList.remove('hidden');
-    secretEl.textContent = fakeCipherText();
-    secretEl.classList.add('scrambling');
-    const flicker = setInterval(() => {
-      secretEl.textContent = fakeCipherText();
-    }, 80);
     try {
-      const [res] = await Promise.all([
-        fetch(`/api/notes/${id}/read`, { method: 'POST' }),
-        revealAtLeast,
-      ]);
+      const res = await fetch(`/api/notes/${id}/read`, { method: 'POST' });
       const data = await res.json();
       // Reflect the new count immediately — don't rely on the SSE stream, which
       // we close below after decrypting. (Other open viewers get it via SSE.)
       countEl.textContent = data.readsLeft;
       if (!res.ok || !data.ciphertext) {
-        clearInterval(flicker);
-        secretEl.classList.remove('scrambling');
         secretEl.classList.add('hidden');
         statusEl.textContent = data?.status === 'burned' ? 'This note has already been consumed.' : (data?.error ?? 'This note has already been consumed.');
         return;
       }
       const plaintext = await decrypt(data.ciphertext, data.iv, frag.keyBytes);
-      clearInterval(flicker);
-      secretEl.classList.remove('scrambling');
+      // Seamless swap from the placeholder to the real plaintext.
       secretEl.textContent = plaintext;
       copyBtn.hidden = false;
       statusEl.textContent =
@@ -186,8 +186,6 @@ async function setupReader() {
       revealBtn.hidden = true;
       events.close();
     } catch (err) {
-      clearInterval(flicker);
-      secretEl.classList.remove('scrambling');
       secretEl.classList.add('hidden');
       statusEl.textContent = `Could not decrypt: ${err.message}`;
       revealBtn.disabled = false;

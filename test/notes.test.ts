@@ -53,7 +53,7 @@ describe('notes API', () => {
     const res = await app.request(`/api/notes/${created.id}`);
     expect(res.status).toBe(200);
     const meta = await res.json();
-    expect(meta).toEqual({ id: created.id, status: 'active', readsLeft: 1 });
+    expect(meta).toEqual({ id: created.id, status: 'active', readsLeft: 1, size: 0 });
     expect(meta.ciphertext).toBeUndefined();
   });
 

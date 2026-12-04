@@ -86,6 +86,7 @@ export function notesRouter(store: Store): Hono {
       id: c.req.param('id'),
       status: meta.status,
       readsLeft: meta.status === 'active' ? meta.read_count : 0,
+      size: meta.size,
     });
   });
 
