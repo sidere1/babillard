@@ -167,7 +167,6 @@ async function setupReader() {
 
   revealBtn.addEventListener('click', async () => {
     revealBtn.disabled = true;
-    statusEl.textContent = 'Destroying remote copy and decrypting locally…';
     try {
       const res = await fetch(`/api/notes/${id}/read`, { method: 'POST' });
       const data = await res.json();
