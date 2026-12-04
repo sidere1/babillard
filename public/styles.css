@@ -231,6 +231,14 @@ button:disabled {
   color: var(--text);
 }
 
+/* The `hidden` attribute (set until a message is decrypted) must win over the
+   `display: inline-flex` above; otherwise the copy button renders before it
+   should. */
+.copy-btn[hidden],
+#copy-link[hidden] {
+  display: none;
+}
+
 .copy-btn.copied {
   color: var(--ok);
 }
