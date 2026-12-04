@@ -147,23 +147,35 @@ async function setupReader() {
   revealBtn.addEventListener('click', async () => {
     revealBtn.disabled = true;
     statusEl.textContent = 'Destroying remote copy and decrypting locally…';
-    // Pending visual: show scrambled placeholder while the network + decrypt run.
+    // Pending visual: show a flickering scrambled placeholder for a perceptible
+    // minimum window, then resolve it into the real plaintext. Without the
+    // minimum the block would flicker for a few microseconds (decrypt is instant).
+    const MIN_REVEAL_MS = 700;
+    const revealAtLeast = new Promise((resolve) => setTimeout(resolve, MIN_REVEAL_MS));
     secretEl.classList.remove('hidden');
     secretEl.textContent = fakeCipherText();
     secretEl.classList.add('scrambling');
+    const flicker = setInterval(() => {
+      secretEl.textContent = fakeCipherText();
+    }, 80);
     try {
-      const res = await fetch(`/api/notes/${id}/read`, { method: 'POST' });
+      const [res] = await Promise.all([
+        fetch(`/api/notes/${id}/read`, { method: 'POST' }),
+        revealAtLeast,
+      ]);
       const data = await res.json();
       // Reflect the new count immediately — don't rely on the SSE stream, which
       // we close below after decrypting. (Other open viewers get it via SSE.)
       countEl.textContent = data.readsLeft;
       if (!res.ok || !data.ciphertext) {
+        clearInterval(flicker);
         secretEl.classList.remove('scrambling');
         secretEl.classList.add('hidden');
         statusEl.textContent = data?.status === 'burned' ? 'This note has already been consumed.' : (data?.error ?? 'This note has already been consumed.');
         return;
       }
       const plaintext = await decrypt(data.ciphertext, data.iv, frag.keyBytes);
+      clearInterval(flicker);
       secretEl.classList.remove('scrambling');
       secretEl.textContent = plaintext;
       copyBtn.hidden = false;
@@ -174,6 +186,7 @@ async function setupReader() {
       revealBtn.hidden = true;
       events.close();
     } catch (err) {
+      clearInterval(flicker);
       secretEl.classList.remove('scrambling');
       secretEl.classList.add('hidden');
       statusEl.textContent = `Could not decrypt: ${err.message}`;
