@@ -8,13 +8,32 @@
       name="description"
       content="Share a password, API key or link that self-destructs once read. Encrypted in your browser with AES-GCM; neither the key nor your message is ever stored."
     />
+    <meta name="theme-color" content="#111827" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="wrap">
       <header class="brand">
-        <h1>babillard</h1>
-        <p class="tag">Share a secret that destroys itself after reading.</p>
+        <div class="brand-mark">
+          <svg class="logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#202938"/>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="none" stroke="#394457" stroke-width="3"/>
+            <rect x="17" y="15" width="9" height="36" rx="4.5" fill="#A78BFA"/>
+            <circle cx="38" cy="38" r="13" fill="none" stroke="#A78BFA" stroke-width="7"/>
+            <circle cx="38" cy="38" r="3.5" fill="#111827"/>
+          </svg>
+          <div>
+            <h1>babillard</h1>
+            <p class="tagline">Leave no trace.</p>
+          </div>
+        </div>
       </header>
 
       <!-- Composer -->
@@ -46,12 +65,6 @@
             </div>
           </div>
         </form>
-
-        <p class="how">
-          Encrypted locally with AES-256-GCM. The key lives only in the link’s
-          <code>#fragment</code>, which is never sent to the server — so not even this
-          site can read your message.
-        </p>
       </section>
 
       <!-- Reader -->
@@ -74,6 +87,15 @@
         </div>
       </section>
     </main>
+
+    <footer class="trust">
+      <ul>
+        <li><span>AES-256-GCM · WebCrypto</span>Encrypted entirely in your browser</li>
+        <li><span>Ciphertext only</span>The server never stores your plaintext</li>
+        <li><span>Key in the fragment</span>Never transmitted to the server</li>
+        <li><span>Self-destructs</span>Gone as soon as it’s read</li>
+      </ul>
+    </footer>
 
     <script type="module" src="/app.js"></script>
   </body>

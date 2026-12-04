@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Safe / vault body -->
+  <rect x="6" y="6" width="52" height="52" rx="14" fill="#202938"/>
+  <rect x="6" y="6" width="52" height="52" rx="14" fill="none" stroke="#394457" stroke-width="3"/>
+
+  <!-- Stem of the lowercase "b" (the scanner bar of the vault) -->
+  <rect x="17" y="15" width="9" height="36" rx="4.5" fill="#A78BFA"/>
+
+  <!-- Bowl of the "b", drawn as the vault's combination dial -->
+  <circle cx="38" cy="38" r="13" fill="none" stroke="#A78BFA" stroke-width="7"/>
+
+  <!-- Dial centre / keyhole -->
+  <circle cx="38" cy="38" r="3.5" fill="#111827"/>
+</svg>
