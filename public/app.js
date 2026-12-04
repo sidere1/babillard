@@ -148,6 +148,10 @@ async function setupReader() {
   if (meta && meta.status !== 'active') {
     secretEl.classList.add('hidden');
     revealBtn.disabled = true;
+    // A freshly-loaded note that's already spent gets the status box straight
+    // away ("Message destroyed"), so the reader is in its final state too.
+    revealBtn.textContent = 'Message destroyed';
+    revealBtn.classList.add('reveal-done');
   } else if (meta) {
     secretEl.textContent = fakeCipherText(meta.size);
   }
@@ -183,7 +187,12 @@ async function setupReader() {
         data.readsLeft > 0
           ? `Reads remaining: ${data.readsLeft}. `
           : 'No remote copy remains — close this tab when done.';
-      revealBtn.hidden = true;
+      // Turn the reveal box into an inert, same-size status box so the layout
+      // stays put: it reports the post-read state instead of collapsing away.
+      revealBtn.textContent =
+        data.readsLeft > 0 ? 'Read count has been updated' : 'Message destroyed';
+      revealBtn.disabled = true;
+      revealBtn.classList.add('reveal-done');
       events.close();
     } catch (err) {
       secretEl.classList.add('hidden');

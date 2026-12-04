@@ -176,15 +176,44 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Reveal is a box that shares the secret box's footprint, so swapping it from
+   an action to a status message never shifts the layout. */
+.reveal-box,
+.secret {
+  min-height: 76px;
+}
+
 #reveal-btn {
-  background: var(--danger);
-  color: #2a0a0f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  margin: 0;
+  padding: 20px 18px;
+  background: var(--danger);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: #2a0a0f;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
   font-weight: 700;
+  letter-spacing: 0.2px;
+  text-align: center;
 }
 
 #reveal-btn:hover:not(:disabled) {
   background: #ff8a8a;
+}
+
+/* After a successful reveal the same box becomes an inert status readout. */
+#reveal-btn.reveal-done {
+  background: var(--elevated);
+  border-color: var(--border);
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: normal;
+  cursor: default;
+  opacity: 1;
 }
 
 #copy-link,
