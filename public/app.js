@@ -183,10 +183,9 @@ async function setupReader() {
       // Seamless swap from the placeholder to the real plaintext.
       secretEl.textContent = plaintext;
       copyBtn.hidden = false;
-      statusEl.textContent =
-        data.readsLeft > 0
-          ? `Reads remaining: ${data.readsLeft}. `
-          : 'No remote copy remains — close this tab when done.';
+      // Keep the status line reflecting the note state instead of showing a
+      // reads-remaining sentence (which already appears below in the counter).
+      statusEl.textContent = `Status: ${data.status}`;
       // Turn the reveal box into an inert, same-size status box so the layout
       // stays put: it reports the post-read state instead of collapsing away.
       revealBtn.textContent =
